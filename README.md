@@ -60,6 +60,89 @@ npm.cmd run dev -- --host
 & $pg -D $data stop -m fast
 ```
 
+## Запуск в WebStorm на macOS без Docker
+
+Откройте в WebStorm папку проекта с корневым `package.json` и выберите **View → Tool Windows → Terminal**. Команды ниже рассчитаны на zsh. На Mac используется собственная база PostgreSQL. Папка `GreenShoppingCartBackend/.local` с Windows не нужна.
+
+### 1. Установите Node.js и PostgreSQL
+
+Если команда `brew` недоступна, установите [Homebrew](https://brew.sh/), выполните указания установщика из раздела Next steps и откройте новую вкладку терминала.
+
+Для установки [Node.js 24](https://formulae.brew.sh/formula/node@24) и [PostgreSQL 16](https://formulae.brew.sh/formula/postgresql@16) выполните один раз
+
+```zsh
+brew install node@24 postgresql@16
+echo 'export PATH="$(brew --prefix node@24)/bin:$(brew --prefix postgresql@16)/bin:$PATH"' >> ~/.zshrc
+source ~/.zshrc
+node -v
+npm -v
+psql --version
+```
+
+### 2. Создайте локальную базу
+
+Запустите PostgreSQL и дождитесь сообщения `accepting connections` на порту 5432. Если служба ещё запускается, повторите последнюю команду.
+
+```zsh
+brew services start postgresql@16
+pg_isready -h 127.0.0.1 -p 5432
+```
+
+Для новой установки PostgreSQL один раз создайте роль и базу. При запросе пароля введите его дважды. Для удобства подстановки в URL используйте длинный случайный пароль из латинских букв и цифр.
+
+```zsh
+createuser --pwprompt basket
+createdb --owner=basket basket
+```
+
+Если роль и база уже созданы, пропустите эти команды и используйте существующие данные подключения.
+
+### 3. Настройте проект
+
+В корне проекта создайте `.env` из шаблона и сгенерируйте ключ для JWT. Команда `cp -n` сохраняет существующий файл.
+
+```zsh
+cp -n .env.example .env
+openssl rand -hex 32
+```
+
+Откройте `.env` в WebStorm. Вставьте пароль роли `basket` вместо `YOUR_PASSWORD`, а результат команды `openssl` вместо `YOUR_JWT_SECRET`. Если вы перенесли проект с Windows, замените в этом файле старую строку подключения с портом 55439.
+
+```dotenv
+DATABASE_URL=postgresql://basket:YOUR_PASSWORD@127.0.0.1:5432/basket
+JWT_SECRET=YOUR_JWT_SECRET
+```
+
+Установите зависимости для macOS, примените миграции, загрузите демонстрационные данные и соберите интерфейс.
+
+```zsh
+npm ci
+npm run setup
+npm run build
+```
+
+### 4. Запустите магазин
+
+В первой вкладке терминала выполните
+
+```zsh
+npm start
+```
+
+После сообщения «Зелёная корзина готова» откройте [магазин](http://127.0.0.1:3000) или [Swagger](http://127.0.0.1:3000/docs/).
+
+Для разработки интерфейса оставьте сервер запущенным. Нажмите **+** в Terminal и во второй вкладке выполните
+
+```zsh
+npm run dev
+```
+
+Откройте адрес из строки `Local` в выводе Vite, обычно [http://localhost:5173](http://localhost:5173).
+
+**Повторный запуск.** При работающем PostgreSQL достаточно шага 4. Если вы остановили базу, сначала выполните `brew services start postgresql@16`.
+
+**Остановка.** Нажмите `Control + C` в каждой вкладке с запущенным процессом. Если PostgreSQL больше не нужен другим проектам, остановите службу командой `brew services stop postgresql@16`.
+
 ## Запуск с Docker Compose
 
 Из каталога GreenShoppingCart с установленным Docker и Compose v2 выполните
