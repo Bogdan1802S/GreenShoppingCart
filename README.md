@@ -4,6 +4,62 @@
 
 Клиент находится в GreenShoppingCartFrontend, сервер и миграции в GreenShoppingCartBackend. Все команды запускаются из корня GreenShoppingCart.
 
+## Запуск в WebStorm на Windows
+
+Откройте **File → Open** и выберите корневую папку `D:\PetProjects\GreenShoppingCart`. В ней находится общий `package.json` для фронтенда и бэкенда. Откройте **Terminal** (`Alt + F12`) и выберите PowerShell.
+
+Если проект уже настроен на этом компьютере, начните с шага 1. Для свежего клона без папки `GreenShoppingCartBackend\.local` сначала выполните [подготовку без Docker](#без-docker) со своим PostgreSQL или используйте [Docker Compose](#запуск-с-docker-compose). Локальная база из `.local` в Git не входит.
+
+### 1. Запустите локальный PostgreSQL
+
+В первой вкладке терминала выполните
+
+```powershell
+Set-Location D:\PetProjects\GreenShoppingCart
+$pg = '.\GreenShoppingCartBackend\.local\node_modules\@embedded-postgres\windows-x64\native\bin\pg_ctl.exe'
+$data = '.\GreenShoppingCartBackend\.local\data'
+& $pg -D $data status
+```
+
+Если видите `server is running`, переходите к шагу 2. Если видите `no server running`, запустите базу в той же вкладке
+
+```powershell
+& $pg -D $data -l postgres.log -o "-p 55439 -h 127.0.0.1" start
+```
+
+Дождитесь `server started`. Для этой базы в корневом `.env` указан порт `55439`. Сохраните существующий `.env` — в `.env.example` указан другой порт.
+
+### 2. Запустите бэкенд
+
+В первой вкладке выполните
+
+```powershell
+npm.cmd start
+```
+
+Дождитесь сообщения «Зелёная корзина готова». Проверьте [список товаров](http://127.0.0.1:3000/api/products) или откройте [Swagger](http://127.0.0.1:3000/docs/). Оставьте процесс запущенным.
+
+### 3. Запустите фронтенд
+
+Нажмите **+** в окне Terminal, чтобы открыть вторую вкладку PowerShell. Выполните
+
+```powershell
+Set-Location D:\PetProjects\GreenShoppingCart
+npm.cmd run dev -- --host
+```
+
+Откройте адрес из строки `Local` в терминале Vite, обычно [http://localhost:5173](http://localhost:5173). Изменения интерфейса появятся автоматически. Для проверки с телефона в доверенной сети используйте `npm.cmd run dev -- --host` и откройте на телефоне адрес из строки `Network`.
+
+**Запуск кнопками WebStorm.** После запуска базы откройте корневой `package.json`. В разделе `scripts` нажмите ▶ слева от `start`, затем ▶ слева от `dev`. Это заменяет команды шагов 2 и 3.
+
+### Остановка
+
+Нажмите `Ctrl + C` в каждой вкладке терминала или **Stop** для процессов, запущенных кнопками WebStorm. Если вы запускали локальную базу на шаге 1, остановите её в первой вкладке
+
+```powershell
+& $pg -D $data stop -m fast
+```
+
 ## Запуск с Docker Compose
 
 Из каталога GreenShoppingCart с установленным Docker и Compose v2 выполните
