@@ -4,6 +4,76 @@
 
 Клиент находится в GreenShoppingCartFrontend, сервер и миграции в GreenShoppingCartBackend. Все команды запускаются из корня GreenShoppingCart.
 
+## Запуск в VS Code без Docker
+
+1. В VS Code выберите **File → Open Folder…** и откройте папку `GreenShoppingCart` целиком. В корне должны быть видны `package.json`, `GreenShoppingCartFrontend` и `GreenShoppingCartBackend`.
+2. Откройте **Terminal → New Terminal**. Все команды выполняйте из корня проекта.
+3. Если зависимости установлены, файл `.env` настроен и PostgreSQL запущен, переходите сразу к [запуску в двух терминалах](#запуск-в-двух-терминалах).
+
+### Подготовка при первом запуске
+
+Понадобятся Node.js 24 с npm и PostgreSQL. Выберите вариант для своей системы.
+
+**macOS.** Если Homebrew ещё не установлен, следуйте [инструкции Homebrew](https://brew.sh/). В терминале VS Code выполните
+
+```zsh
+brew install node@24 postgresql@16
+echo 'export PATH="$(brew --prefix node@24)/bin:$(brew --prefix postgresql@16)/bin:$PATH"' >> ~/.zshrc
+source ~/.zshrc
+brew services start postgresql@16
+pg_isready -h 127.0.0.1 -p 5432
+```
+
+Когда появится `accepting connections`, создайте пользователя и базу, если их ещё нет. Команда `createuser` попросит дважды ввести новый пароль. Затем создайте `.env` и сгенерируйте ключ JWT.
+
+```zsh
+createuser --pwprompt basket
+createdb --owner=basket basket
+cp -n .env.example .env
+openssl rand -hex 32
+```
+
+**Windows.** Если в этой копии проекта уже есть `GreenShoppingCartBackend\.local\data` и настроенный `.env`, [запустите встроенный PostgreSQL](#1-запустите-локальный-postgresql) в PowerShell внутри VS Code. Сохраните существующие настройки с портом `55439`.
+
+Для свежей копии установите [Node.js 24](https://nodejs.org/) и [PostgreSQL](https://www.postgresql.org/download/windows/). В pgAdmin создайте роль `basket` с правом входа и паролем, затем базу `basket` с владельцем `basket`. Перезапустите VS Code и выполните в PowerShell
+
+```powershell
+if (!(Test-Path .env)) { Copy-Item .env.example .env }
+node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
+```
+
+**Настройка новой базы на обеих системах.** Откройте корневой `.env`. Вставьте пароль пользователя `basket` вместо `YOUR_PASSWORD` и сгенерированный ключ вместо `YOUR_JWT_SECRET`. Пример рассчитан на стандартный порт PostgreSQL.
+
+```dotenv
+DATABASE_URL=postgresql://basket:YOUR_PASSWORD@127.0.0.1:5432/basket
+JWT_SECRET=YOUR_JWT_SECRET
+```
+
+Сохраните файл. Установите зависимости, примените миграции и загрузите демонстрационные данные. Если PowerShell блокирует `npm.ps1`, используйте `npm.cmd` вместо `npm` во всех командах.
+
+```sh
+npm ci
+npm run setup
+```
+
+### Запуск в двух терминалах
+
+В первом терминале запустите **бэкенд** и дождитесь сообщения «Зелёная корзина готова».
+
+```sh
+npm start
+```
+
+Оставьте процесс запущенным. Нажмите **+** на панели Terminal и во втором терминале запустите **фронтенд**.
+
+```sh
+npm run dev
+```
+
+Откройте адрес из строки `Local` в выводе Vite, обычно [http://localhost:5173](http://localhost:5173). Для входа клиентом используйте `maria@mail.ru` и пароль `Test1234`. Проверить бэкенд можно по [списку товаров](http://127.0.0.1:3000/api/products) и в [Swagger](http://127.0.0.1:3000/docs/).
+
+**Остановка и повторный запуск.** Нажмите `Ctrl+C` в каждом терминале. В следующий раз убедитесь, что PostgreSQL работает, и повторите только `npm start` и `npm run dev` в разных терминалах.
+
 ## Запуск в WebStorm на Windows
 
 Откройте **File → Open** и выберите корневую папку `D:\PetProjects\GreenShoppingCart`. В ней находится общий `package.json` для фронтенда и бэкенда. Откройте **Terminal** (`Alt + F12`) и выберите PowerShell.
@@ -62,7 +132,9 @@ npm.cmd run dev -- --host
 
 ## Запуск в WebStorm на macOS без Docker
 
-Откройте в WebStorm папку проекта с корневым `package.json` и выберите **View → Tool Windows → Terminal**. Команды ниже рассчитаны на zsh. На Mac используется собственная база PostgreSQL. Папка `GreenShoppingCartBackend/.local` с Windows не нужна.
+В WebStorm выберите **File → Open…** и откройте папку `GreenShoppingCart` целиком. В окне **Project** должны быть видны `package.json`, `GreenShoppingCartFrontend` и `GreenShoppingCartBackend`. При переносе проекта на Mac сохраните скрытую папку `.run` с настройками запуска. Папки `node_modules` и `GreenShoppingCartBackend/.local` с Windows не нужны.
+
+**Если проект уже настроен**, убедитесь, что PostgreSQL запущен, и переходите к шагу 4. При первой установке откройте **View → Tool Windows → Terminal**. Все команды ниже выполняйте в zsh из корня проекта.
 
 ### 1. Установите Node.js и PostgreSQL
 
@@ -78,6 +150,15 @@ node -v
 npm -v
 psql --version
 ```
+
+**Настройте Node.js в WebStorm.** Откройте **WebStorm → Settings…** (`⌘ ,`), в поиске настроек введите `JavaScript Runtime`. Выберите **Node.js** в поле **Preferred runtime**, версию **24** в **Node runtime** и **npm** в **Package manager**. Если WebStorm не нашёл Node.js, выполните в терминале
+
+```zsh
+command -v node
+command -v npm
+```
+
+Укажите полученные пути в настройках. В окне выбора файла на Mac нажмите `⌘ ⇧ G`, чтобы вставить путь. Сохраните настройки кнопкой **OK**.
 
 ### 2. Создайте локальную базу
 
@@ -121,7 +202,25 @@ npm run setup
 npm run build
 ```
 
-### 4. Запустите магазин
+### 4. Запустите магазин кнопкой ▶ в WebStorm
+
+1. В списке конфигураций на верхней панели выберите **GreenShoppingCart** и нажмите **▶ Run**. Эта конфигурация запускает **Backend** и **Frontend** вместе. PostgreSQL должен работать отдельно.
+2. Откройте **View → Tool Windows → Run**. Дождитесь сообщения «Зелёная корзина готова» у Backend и строки `Local` у Frontend.
+3. Перейдите по ссылке `Local`, обычно [http://localhost:5173](http://localhost:5173). Для проверки сервера откройте [список товаров](http://127.0.0.1:3000/api/products). В браузере должен появиться JSON с товарами.
+4. Для входа клиентом используйте `maria@mail.ru` и пароль `Test1234`. Для завершения работы остановите оба процесса кнопкой **■ Stop** в окне **Run**.
+
+**Если конфигураций нет в списке**, откройте **Run → Edit Configurations…**. Нажмите **+ → npm** и создайте две конфигурации по таблице. Для обеих выберите **Node runtime → Project** и **Package manager → npm**.
+
+| Name | package.json | Command | Scripts |
+|---|---|---|---|
+| Backend | Корневой package.json | run | start |
+| Frontend | Корневой package.json | run | dev |
+
+Затем выберите **+ → Compound**, задайте имя `GreenShoppingCart`, добавьте **Backend** и **Frontend** кнопкой **+** внутри конфигурации и нажмите **OK**. Подробнее в документации JetBrains по [npm](https://www.jetbrains.com/help/webstorm/run-debug-configuration-npm.html) и [Compound](https://www.jetbrains.com/help/webstorm/run-debug-configuration-compound-run-configuration.html).
+
+### Альтернативный запуск через терминал WebStorm
+
+Используйте этот способ, если не запускали конфигурацию **GreenShoppingCart**. При повторном запуске сервера порт 3000 будет занят.
 
 В первой вкладке терминала выполните
 
