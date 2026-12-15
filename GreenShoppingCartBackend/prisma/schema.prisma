@@ -1,0 +1,168 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Role {
+  id    String @id
+  users User[]
+}
+
+model User {
+  id            Int            @id @default(autoincrement())
+  name          String
+  email         String         @unique
+  phone         String
+  hash          String
+  version       Int            @default(0)
+  role          String
+  access        Role           @relation(fields: [role], references: [id])
+  courier       Courier?
+  orders        Order[]
+  cart          Cart?
+  addresses     Address[]
+  notifications Notification[]
+}
+
+model Address {
+  id     Int    @id @default(autoincrement())
+  userId Int
+  user   User   @relation(fields: [userId], references: [id])
+  text   String
+
+  @@unique([userId, text])
+}
+
+model Courier {
+  id         Int        @id
+  user       User       @relation(fields: [id], references: [id])
+  online     Boolean    @default(true)
+  deliveries Delivery[]
+}
+
+model Category {
+  name     String    @id
+  products Product[]
+}
+
+model Product {
+  id          Int         @id @default(autoincrement())
+  name        String
+  key         String
+  category    String
+  group       Category    @relation(fields: [category], references: [name])
+  price       Int
+  weight      Int
+  unit        String
+  stock       Int
+  photo       String
+  description String
+  visible     Boolean
+  cartItems   CartItem[]
+  items       OrderItem[]
+
+  @@unique([category, key])
+}
+
+model Cart {
+  userId   Int        @id
+  user     User       @relation(fields: [userId], references: [id])
+  items    CartItem[]
+  revision Int        @default(0)
+}
+
+model CartItem {
+  userId    Int
+  cart      Cart    @relation(fields: [userId], references: [userId])
+  productId Int
+  product   Product @relation(fields: [productId], references: [id])
+  qty       Int
+
+  @@id([userId, productId])
+}
+
+model PromoCode {
+  code    String  @id
+  percent Int
+  orders  Order[]
+}
+
+model Order {
+  id       Int                  @id @default(autoincrement())
+  userId   Int
+  user     User                 @relation(fields: [userId], references: [id])
+  revision Int
+  name     String
+  phone    String
+  created  DateTime             @default(now())
+  status   String
+  total    Int
+  fee      Int
+  discount Int
+  code     String?
+  promo    PromoCode?           @relation(fields: [code], references: [code])
+  items    OrderItem[]
+  delivery Delivery?
+  payment  Payment?
+  history  OrderStatusHistory[]
+
+  @@unique([userId, revision])
+  @@index([status])
+}
+
+model OrderItem {
+  orderId   Int
+  order     Order   @relation(fields: [orderId], references: [id])
+  productId Int
+  product   Product @relation(fields: [productId], references: [id])
+  name      String
+  price     Int
+  qty       Int
+
+  @@id([orderId, productId])
+}
+
+model Delivery {
+  orderId     Int      @id
+  order       Order    @relation(fields: [orderId], references: [id])
+  address     String
+  comment     String
+  slot        String
+  reservation String?  @unique
+  courierId   Int?
+  courier     Courier? @relation(fields: [courierId], references: [id])
+  issue       String?
+
+  @@index([courierId])
+}
+
+model Payment {
+  orderId Int    @id
+  order   Order  @relation(fields: [orderId], references: [id])
+  method  String
+  state   String
+}
+
+model OrderStatusHistory {
+  id      Int      @id @default(autoincrement())
+  orderId Int
+  order   Order    @relation(fields: [orderId], references: [id])
+  at      DateTime @default(now())
+  status  String
+  note    String
+
+  @@index([orderId])
+}
+
+model Notification {
+  id      Int    @id @default(autoincrement())
+  userId  Int
+  user    User   @relation(fields: [userId], references: [id])
+  message String
+
+  @@index([userId])
+}
